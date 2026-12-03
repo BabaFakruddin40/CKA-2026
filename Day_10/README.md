@@ -1,12 +1,43 @@
-- Node Affinity 
-   - Affinity and Anti affinity 
-- The affinity feature consists of two types of affinity:
-  - Node affinity functions like the nodeSelector field but is more expressive and allows you to specify soft rules.
-  - Inter-pod affinity/anti-affinity allows you to constrain Pods against labels on other Pods.
-- Node affinity
- - Node affinity is conceptually similar to nodeSelector, allowing you to constrain which nodes your Pod can be scheduled on based on node labels. 
- 
-- There are two types of node affinity:
+# Day 10: Node and Pod Affinity
 
-   - requiredDuringSchedulingIgnoredDuringExecution: The scheduler can't schedule the Pod unless the rule is met. This functions like nodeSelector, but with a more expressive syntax.
-   - preferredDuringSchedulingIgnoredDuringExecution: The scheduler tries to find a node that meets the rule. If a matching node is not available, the scheduler still schedules the Pod.
+Affinity and anti-affinity express scheduling preferences or requirements based on labels. They provide more expressive placement rules than `nodeSelector` alone.
+
+## Node affinity
+
+Node affinity matches labels on Nodes:
+
+- `requiredDuringSchedulingIgnoredDuringExecution` is a hard requirement at scheduling time. A Pod remains scheduled if labels later change; the `IgnoredDuringExecution` wording is important.
+- `preferredDuringSchedulingIgnoredDuringExecution` is a preference. The scheduler can place the Pod elsewhere if no preferred node is available.
+
+## Inter-Pod affinity and anti-affinity
+
+These rules match labels on other Pods, optionally within a topology such as a node or zone. Affinity can encourage co-location; anti-affinity can discourage or prevent it. Strong rules can make Pods unschedulable if the cluster cannot satisfy them.
+
+## Example: required node affinity
+
+```yaml
+spec:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/os
+                operator: In
+                values:
+                  - linux
+```
+
+## Inspect scheduling results
+
+```bash
+kubectl get nodes --show-labels
+kubectl describe pod POD_NAME
+kubectl get events --sort-by=.metadata.creationTimestamp
+```
+
+If a Pod remains `Pending`, inspect scheduler events for unsatisfied affinity, missing labels, taints, or insufficient resources.
+
+## Practice
+
+Review `pod_affinity.yaml`, identify the label and topology requirements, and compare the intended rules with the labels available in your lab cluster.

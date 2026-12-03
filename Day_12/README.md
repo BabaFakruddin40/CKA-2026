@@ -1,31 +1,38 @@
-- Autoscaling 
-   - Horizontal scaling 
-            - When you scale a workload, you can either increase or decrease the number of replicas managed by the workload
-   - vertical scaling 
-            - Adjust the resources available to the replicas in-place.
-   - Scaling workloads horizontally
+# Day 12: Kubernetes Autoscaling
 
-        -  In Kubernetes, you can automatically scale a workload horizontally using a HorizontalPodAutoscaler (HPA).
+Kubernetes supports different scaling approaches. Autoscaling requires suitable workload configuration and, for resource-based metrics, an available metrics source.
 
-        - It is implemented as a Kubernetes API resource and a controller and periodically adjusts the number of replicas in a workload to match observed resource utilization such as CPU or memory usage.
-    - Scaling workloads vertically 
-       -  You can automatically scale a workload vertically using a VerticalPodAutoscaler (VPA). Unlike the HPA, the VPA doesn't come with Kubernetes by default, but is a separate project that can be found on GitHub.
+## Scaling approaches
 
-        -  Once installed, it allows you to create CustomResourceDefinitions (CRDs) for your workloads which define how and when to scale the resources of the managed replicas.
+- **Horizontal scaling:** adjusts the number of workload replicas. The HorizontalPodAutoscaler (HPA) can adjust a target such as a Deployment based on observed metrics.
+- **Vertical scaling:** adjusts resource requests and limits for workload containers. The VerticalPodAutoscaler (VPA) is a separate project and must be installed; its update behavior depends on configuration and workload support.
+- **Cluster scaling:** changes the number or size of cluster nodes and usually depends on infrastructure-specific tooling.
 
-- Note:
-    You will need to have the Metrics Server installed to your cluster for the VPA to work.
+Resource-based HPA decisions commonly rely on Metrics Server. For CPU utilization targets expressed as a percentage of requests, configure appropriate CPU requests on the target containers.
 
-     Walk through exmaple https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/
+## Create and inspect an HPA
 
-- commands 
-   kubectl autoscale deployment php-apache --cpu-percent=50 --min=1 --max=10
-   kubectl get hpa
-
-- increase the load
-  # Run this in a separate terminal
-  # so that the load generation continues and you can carry on with the rest of the steps
-kubectl run -i --tty load-generator --rm --image=busybox:1.28 --restart=Never -- /bin/sh -c "while sleep 0.01; do wget -q -O- http://php-apache; done"
-
-# type Ctrl+C to end the watch when you're ready
+```bash
+kubectl autoscale deployment php-apache --cpu-percent=50 --min=1 --max=10
+kubectl get hpa
+kubectl describe hpa php-apache
 kubectl get hpa php-apache --watch
+```
+
+The command assumes a Deployment named `php-apache` already exists and Metrics Server is available. The HPA adjusts replicas asynchronously; allow time for metrics collection and scheduling.
+
+## Generate load in a lab
+
+The following example is for a disposable cluster where the `php-apache` Service is available:
+
+```bash
+kubectl run load-generator --rm -it --restart=Never --image=busybox:1.28 -- /bin/sh -c 'while sleep 0.01; do wget -q -O- http://php-apache; done'
+```
+
+Stop the load generator with `Ctrl-C` and observe the HPA and Pod count.
+
+## Related materials
+
+- `deploy.yaml` — workload example.
+- `K8s Autoscaling concepts.pdf` — supplementary notes.
+- [Horizontal Pod Autoscaling walkthrough](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale-walkthrough/)

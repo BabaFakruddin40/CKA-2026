@@ -1,30 +1,33 @@
-- Multicontainer learning 
-  - sharing the resources 
-- init container 
-    - Cannot add or remove init containers once it is created 
-- sidecar container 
-- CronJobs and jobs 
-- Daemonsets : exactly one pod per node
+# Day 7: Multi-container Pods and Workload Types
 
-- Difference betweeen replicaset and Daemonset 
+This lesson introduces containers that work together inside a Pod and controllers for finite or node-level workloads.
 
-ReplicaSet with replicas: 3 does not create 3 replicas on each node. Instead, it creates 3 pods total, and the Kubernetes scheduler decides which nodes to place them on, based on available resources and scheduling rules.
+## Multi-container patterns
 
-- Use Case:
+Containers in the same Pod share the Pod network namespace and can communicate over `localhost`. They can also share mounted volumes. Use this pattern when containers are tightly coupled and must be scheduled together.
 
-  - For scaling applications horizontally (e.g., web servers, backend services).
+- **Init container:** runs to completion before application containers start. Init containers run sequentially. Their configuration is part of the Pod template; changing an immutable running Pod generally requires replacing it through its controller.
+- **Sidecar:** a supporting container that runs alongside the main application container, for example to provide a tightly coupled helper function.
 
-  - Ensures availability and load balancing.
+## Jobs, CronJobs, and DaemonSets
 
-exactly one pod per node (e.g., for node monitoring, log agents, etc.). A DaemonSet ensures one pod per node automatically.
+| Resource | Purpose | Typical example |
+|---|---|---|
+| Job | Runs work to completion, with retries as configured. | Batch processing or a one-time migration. |
+| CronJob | Creates Jobs on a schedule. | Periodic cleanup or report generation. |
+| DaemonSet | Ensures a Pod runs on each eligible node (or selected subset). | Node monitoring or log collection agent. |
 
-Use Case:
+A ReplicaSet with `replicas: 3` means three Pods total, not three Pods per node. A DaemonSet is used when placement on each eligible node is the goal. The exact eligible nodes can be affected by selectors, affinity, taints, and tolerations.
 
-Running system or background services on all nodes, such as:
+## Useful commands
 
- - Log collection (e.g., Fluentd)
+```bash
+kubectl get jobs,cronjobs,daemonsets
+kubectl describe job JOB_NAME
+kubectl get pods -o wide
+kubectl logs POD_NAME
+```
 
- - Monitoring agents (e.g., Prometheus Node Exporter)
- - kube-proxy
+## Practice
 
- - Network services (e.g., CNI plugins - Weave-net, flannel, calico)
+Inspect the DaemonSet and Pod examples in this directory. Identify which workloads should run to completion, on a schedule, or on every eligible node, and choose the matching controller.

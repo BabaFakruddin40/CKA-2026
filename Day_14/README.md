@@ -1,29 +1,36 @@
-- ConfigMaps 
- - A ConfigMap is an API object used to store non-confidential data in key-value pairs. 
- - Pods can consume ConfigMaps as environment variables, command-line arguments, or as configuration files in a volume.
- - A ConfigMap allows you to decouple environment-specific configuration from your container images, so that your applications are easily portable.
-- Note:
-   - A ConfigMap is not designed to hold large chunks of data. The data stored in a ConfigMap cannot exceed 1 MiB. If you need to store settings that are larger than this limit, you may want to consider mounting a volume or use a separate database or file service.
+# Day 14: ConfigMaps and Secrets
 
-- ConfigMap object
-   - ConfigMap has data and binaryData fields. 
-   - These fields accept key-value pairs as their values
-   - The data field is designed to contain UTF-8 strings while the binaryData field is designed to contain binary data as base64-encoded strings.
-   - Both the data field and the binaryData are optional.
+ConfigMaps and Secrets let you provide configuration separately from a container image. They can be consumed as environment variables, command arguments, or mounted files.
 
-There are four different ways that you can use a ConfigMap to configure a container inside a Pod:
+## ConfigMaps
 
-   -  Inside a container command and args
-   -  Environment variables for a container
-   -  Add a file in read-only volume, for the application to read
-   -  Write code to run inside the Pod that uses the Kubernetes API to read a ConfigMap
+A ConfigMap stores non-confidential configuration as key-value data. Its `data` field contains UTF-8 strings; `binaryData` is for binary data encoded as base64. ConfigMaps are limited in size (commonly 1 MiB per object) and are not intended for large files.
 
-- Secrets 
+## Secrets
 
-- A Secret is an object that contains a small amount of sensitive data such as a password, a token, or a key. 
--  Using a Secret means that you don't need to include confidential data in your application code.
-- Secrets are similar to ConfigMaps but are specifically intended to hold confidential data.
+A Secret is intended for small amounts of sensitive data such as credentials or tokens. Values in a Secret manifest are often base64-encoded, which is **not encryption**. Restrict access with RBAC and use appropriate encryption-at-rest and secret-management controls for your cluster.
 
-Configuring the configmaps 
+## Example commands
 
-- https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/
+```bash
+kubectl create configmap app-config --from-literal=LOG_LEVEL=info
+kubectl create secret generic app-credentials --from-literal=username=example
+kubectl get configmaps
+kubectl get secrets
+kubectl describe configmap app-config
+```
+
+Avoid entering real secrets directly into shell commands or committing them to Git. Use a secure secret delivery workflow in real environments.
+
+## How a Pod can consume configuration
+
+- As environment variables.
+- As command-line arguments, often by referencing environment variables.
+- As files from a mounted volume.
+- Through direct Kubernetes API access, with carefully scoped permissions.
+
+Environment variables do not update in an already running process when the ConfigMap changes. Mounted ConfigMap volumes can update eventually, but the application must reload the files; `subPath` mounts do not receive automatic updates.
+
+## Practice and references
+
+Review `myconfigmap.yaml` and `env-configmap.yaml` and identify how each value reaches the container. See the [Kubernetes ConfigMap task](https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/).

@@ -1,101 +1,54 @@
-K8s Architecture
+# Day 2: Kubernetes Architecture
 
-- Kubernetes Architecture Overview
+Kubernetes is a declarative platform for orchestrating containerized workloads. The control plane exposes the Kubernetes API and reconciles the desired cluster state; worker nodes run application Pods.
 
-Kubernetes follows a Master–Worker (Control Plane–Node) architecture.
-It’s designed to manage, schedule, and run containers (usually Docker or containerd) across a cluster of machines.
+## Control plane components
 
-🗺️ High-Level View
-                   +-----------------------------+
-                   |     Control Plane (Master)  |
-                   |-----------------------------|
-                   |  API Server (kube-apiserver)|
-                   |  Scheduler                  |
-                   |  Controller Manager          |
-                   |  etcd (Key-Value Store)     |
-                   +--------------+--------------+
-                                  |
-                     Communicates via REST/gRPC
-                                  |
-                   +--------------+--------------+
-                   |      Worker Nodes (Minions) |
-                   |------------------------------|
-                   |  Kubelet                     |
-                   |  Kube Proxy                  |
-                   |  Container Runtime (e.g. CRI)|
-                   |  Pods (containers)           |
-                   +------------------------------+
+| Component | Responsibility |
+|---|---|
+| `kube-apiserver` | Provides the Kubernetes API and validates and processes API requests. |
+| `etcd` | Stores Kubernetes cluster state. Protect and back up this data carefully. |
+| `kube-scheduler` | Selects a suitable node for each unscheduled Pod. |
+| `kube-controller-manager` | Runs controllers that reconcile observed state toward declared desired state. |
+| `cloud-controller-manager` | Optional integration with a cloud provider for services such as node and load-balancer management. |
 
-⚙️ 1. Control Plane Components (Master Node)
+## Node components
 
-These components manage and control the cluster.
-They make global decisions about scheduling, scaling, and maintaining desired state.
+| Component | Responsibility |
+|---|---|
+| `kubelet` | Ensures the Pods assigned to a node are running according to their specifications. |
+| Container runtime | Pulls images and runs containers through the Container Runtime Interface (CRI), for example containerd or CRI-O. |
+| `kube-proxy` | When used by the cluster, programs node networking rules for Service traffic. Some networking implementations replace or omit it. |
 
-Component	Description
-kube-apiserver	Acts as the front-end for Kubernetes. All commands (kubectl, dashboards, controllers) communicate with the cluster through the API server.
-etcd	A distributed key-value store that stores all cluster data (configuration, state, secrets, etc.). Think of it as the brain of Kubernetes.
-kube-scheduler	Decides which Node should run a newly created Pod based on resource requirements, affinity/anti-affinity, taints/tolerations, etc.
-kube-controller-manager	Runs multiple controllers (e.g., Node Controller, ReplicaSet Controller, Endpoint Controller) that continuously monitor the cluster’s desired vs actual state.
-cloud-controller-manager (optional)	Integrates Kubernetes with cloud provider APIs (for storage, networking, load balancers, etc.).
-🧩 2. Node (Worker) Components
+Pods are Kubernetes' smallest deployable units. A Pod can contain one or more co-located containers that share networking and may share volumes.
 
-Each worker node runs the application workloads (Pods).
-They report to and take instructions from the Control Plane.
+## Request flow example
 
-Component	Description
-kubelet	The agent that runs on each node. It ensures containers described in PodSpecs are running and healthy. Communicates with the API server.
-kube-proxy	Maintains network rules on each node. Handles service discovery and load balancing using iptables/IPVS.
-Container Runtime	The software responsible for running containers. Examples: containerd, CRI-O, Docker (deprecated as runtime).
-🧱 3. Pods
+When you apply a Deployment manifest:
 
-The smallest deployable unit in Kubernetes.
+1. `kubectl` sends the request to the API server.
+2. The API server validates the request and persists the desired state in `etcd`.
+3. Controllers create or update the required ReplicaSet and Pods.
+4. The scheduler assigns eligible Pods to nodes.
+5. Each node's kubelet asks the container runtime to make the assigned Pods run.
+6. Networking components provide Pod and Service connectivity.
 
-A Pod can contain one or more containers that share the same network namespace and storage volumes.
+## Common add-ons
 
-Managed by higher-level abstractions like Deployments, ReplicaSets, or StatefulSets.
+- **CoreDNS** provides DNS-based service discovery.
+- **CNI plugin** provides Pod networking; behavior depends on the selected implementation.
+- **Metrics Server** provides resource metrics commonly used by `kubectl top` and the HPA.
+- **Ingress controller** implements HTTP(S) routing for Ingress resources.
 
-🔄 4. Add-on Components (Optional but Common)
-Add-on	Purpose
-CoreDNS	Provides DNS-based service discovery within the cluster.
-Ingress Controller	Manages HTTP/HTTPS routing from outside the cluster to internal services.
-Metrics Server	Collects resource metrics for autoscaling.
-Dashboard	Web UI for Kubernetes management.
-Network Plugin (CNI)	Enables pod networking between nodes (e.g., Calico, Flannel, Weave).
-🌐 5. Control Flow Example
+## Useful commands
 
-You run:
+```bash
+kubectl cluster-info
+kubectl get nodes -o wide
+kubectl get pods -A
+kubectl get componentstatuses   # Deprecated in current Kubernetes; may not be available
+```
 
-kubectl apply -f deployment.yaml
+## Further reading
 
-
-The kubectl CLI sends the request to the API Server.
-
-The API Server stores the desired state in etcd.
-
-The Controller Manager detects new Pods that need scheduling.
-
-The Scheduler assigns Pods to suitable Worker Nodes.
-
-The kubelet on each node instructs the Container Runtime to start the containers.
-
-The kube-proxy sets up networking rules for communication.
-
-🧠 Summary Diagram
-+------------------------------------------------------------+
-|                     CONTROL PLANE                          |
-|------------------------------------------------------------|
-|  API Server  |  etcd  |  Scheduler  |  Controller Manager  |
-+------------------------------------------------------------+
-           |                          |
-           | REST/gRPC                |
-           v                          v
-+------------------------------------------------------------+
-|                       WORKER NODES                         |
-|------------------------------------------------------------|
-|  kubelet | kube-proxy | Container Runtime | Pods (Apps)    |
-+------------------------------------------------------------+
-
-⚖️ In Short
-Plane	Main Components	Role
-Control Plane	API Server, etcd, Scheduler, Controller Manager	Cluster management, decisions
-Data Plane (Worker Nodes)	kubelet, kube-proxy, container runtime	Runs application workloads
+See the [Kubernetes architecture documentation](https://kubernetes.io/docs/concepts/architecture/) and the included [architecture PDF](k8s%20Architecture.pdf).

@@ -1,121 +1,60 @@
-# Kubernetes Services
+# Day 5: Kubernetes Services
 
-A Kubernetes **Service** provides a stable network endpoint for accessing Pods. Pods are ephemeral, while Services offer stable DNS names and virtual IPs.
+A Service provides a stable network endpoint for accessing a changing set of Pods. Services commonly select Pods by labels and distribute connections across eligible endpoints.
 
 ## Service types
 
-| Type | Internal access | External access | Load balancing | Use case |
-|---|---:|---:|---:|---|
-| ClusterIP | Yes | No | Yes | Internal communication |
-| NodePort | Yes | Yes, via `NodeIP:NodePort` | Basic | Development or simple external access |
-| LoadBalancer | Yes | Yes, via cloud load balancer | Yes | Production workloads |
-| ExternalName | No | Yes, via DNS CNAME | No | Referencing external resources |
-| Headless | Yes | No | Direct Pod access | Stateful applications |
+| Type | Typical reachability | Behavior and use |
+|---|---|---|
+| `ClusterIP` | Inside the cluster | Default type; stable virtual IP and DNS name for internal clients. |
+| `NodePort` | Through a node IP and allocated port | Exposes a port on cluster nodes; often useful for labs or as a building block. |
+| `LoadBalancer` | Through an external load balancer when supported | Requests an external load balancer from the cluster's provider or implementation. |
+| `ExternalName` | DNS name inside the cluster | Returns a CNAME to an external DNS name; it does not proxy traffic or select Pods. |
+| Headless | DNS discovery inside the cluster | Set `clusterIP: None`; DNS returns endpoint addresses instead of a virtual IP. Useful for direct Pod discovery. |
 
-> The Kubernetes-supported Service types are ClusterIP, NodePort, LoadBalancer, and ExternalName. A Service becomes headless by setting `clusterIP: None`; it is not a separate Service type.
+A headless Service is a configuration of a Service, not a distinct `spec.type` value. Service traffic distribution and external access depend on cluster networking and provider configuration.
 
-## ClusterIP
+## Example: ClusterIP Service
 
-Exposes the Service only inside the cluster:
+The selector must match labels on the target Pods. `port` is the Service port; `targetPort` is the container port.
 
 ```yaml
 apiVersion: v1
 kind: Service
 metadata:
-  name: backend
+  name: web
 spec:
+  type: ClusterIP
   selector:
-    app: backend
+    app: web
   ports:
-    - protocol: TCP
+    - name: http
+      protocol: TCP
       port: 80
       targetPort: 8080
 ```
 
-## NodePort
-
-Exposes the Service on a port in the range `30000–32767` on every node:
-
-```yaml
-apiVersion: v1
-kind: Service
-metadata:
-  name: frontend
-spec:
-  type: NodePort
-  selector:
-    app: frontend
-  ports:
-    - port: 80
-      targetPort: 8080
-      nodePort: 30080
-```
-
-## LoadBalancer
-
-Requests an external load balancer from a supported cloud provider:
-
-```yaml
-apiVersion: v1
-kind: Service
-metadata:
-  name: frontend
-spec:
-  type: LoadBalancer
-  selector:
-    app: frontend
-  ports:
-    - port: 80
-      targetPort: 8080
-```
-
-## ExternalName
-
-Maps a Service to an external DNS name:
-
-```yaml
-apiVersion: v1
-kind: Service
-metadata:
-  name: database
-spec:
-  type: ExternalName
-  externalName: database.example.com
-```
-
-## Headless Service
-
-A headless Service returns Pod IP addresses through DNS instead of a virtual Service IP:
-
-```yaml
-apiVersion: v1
-kind: Service
-metadata:
-  name: database
-spec:
-  clusterIP: None
-  selector:
-    app: database
-  ports:
-    - port: 5432
-```
-
-## Useful commands
+## Inspect Services and endpoints
 
 ```bash
 kubectl get services
-kubectl get svc
-kubectl describe service backend
-kubectl get endpoints backend
-kubectl get pods -o wide
-kubectl run test --rm -it --image=curlimages/curl -- sh
+kubectl get svc -o wide
+kubectl describe service web
+kubectl get endpointslices -l kubernetes.io/service-name=web
 ```
 
-## Key concepts
+If a Service has no endpoints, compare its selector with the labels on ready Pods:
 
-- `port` is the port exposed by the Service.
-- `targetPort` is the port on the Pod.
-- `nodePort` is the port exposed by nodes for a NodePort Service.
-- A selector associates a Service with matching Pod labels.
-- DNS commonly uses the format `service-name.namespace.svc.cluster.local`.
-- For production internet traffic, prefer an **Ingress** or managed **LoadBalancer** Service depending on the requirements.
+```bash
+kubectl get pods --show-labels
+```
+
+## Practice
+
+Review `clusterip.yaml`, `nodeport.yaml`, and `lb.yaml`. Apply an example only in a cluster appropriate for that Service type, then inspect its assigned IP, ports, and EndpointSlices. A `LoadBalancer` may remain pending in local clusters without a load-balancer implementation.
+
+## Related files
+
+- `clusterip.yaml`, `nodeport.yaml`, `lb.yaml` — Service examples.
+- `kind.yaml` — kind cluster configuration.
+- `K8s services.pdf` — supplementary material.

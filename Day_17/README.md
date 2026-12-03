@@ -1,53 +1,35 @@
-- Kubernetes Authentication and Authorization
--  Learned about the kubeconfig 
-   https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/
-   https://kubernetes.io/docs/tasks/access-application-cluster/configure-access-multiple-clusters/
-   - A file that is used to configure access to clusters is called a kubeconfig file.
-        path $HOME/.kube/config 
-   - Use kubeconfig files to organize information about clusters, users, namespaces, and authentication mechanisms. The kubectl command-line tool uses kubeconfig files to find the information it needs to choose a cluster and communicate with the API server of a cluster.
+# Day 17: Authentication, Authorization, and kubeconfig
 
--  Learned about kube-api-server
-    Since it is Kind cluster , To login to control plane we need docker exec 
+Kubernetes separates **authentication** (who is making the request) from **authorization** (whether that identity may perform the requested action). The API server is the entry point for Kubernetes API requests.
 
-    docker ps -a |grep cluster3
+## kubeconfig
 
-    docker exec -it cka-cluster3-control-plane bash 
-    root@cka-cluster3-control-plane:/#
+A kubeconfig file stores references to clusters, users, contexts, and default namespaces. `kubectl` commonly reads `$HOME/.kube/config`, though the file can be selected with `KUBECONFIG` or `--kubeconfig`. Kubeconfig files can contain credentials or references to credential plugins; protect them accordingly.
 
-    root@cka-cluster3-control-plane:/etc/kubernetes/manifests# pwd
-/etc/kubernetes/manifests
-root@cka-cluster3-control-plane:/etc/kubernetes/manifests# ls -l 
-total 16
--rw------- 1 root root 2620 Dec 12 18:20 etcd.yaml
--rw------- 1 root root 3968 Dec 12 18:20 kube-apiserver.yaml
--rw------- 1 root root 3501 Dec 12 18:20 kube-controller-manager.yaml
--rw------- 1 root root 1726 Dec 12 18:20 kube-scheduler.yaml
+```bash
+kubectl config get-contexts
+kubectl config current-context
+kubectl config use-context CONTEXT_NAME
+kubectl config view --minify
+```
 
-root@cka-cluster3-control-plane:/etc/kubernetes/manifests# cat kube-apiserver.yaml |grep autho
-    - --authorization-mode=Node,RBAC
+## API server and control-plane manifests
 
-- All certificates has been place in control plane 
+In kubeadm-style installations, control-plane components may be run as static Pods configured in `/etc/kubernetes/manifests` on the control-plane node. The exact access method varies by environment. In a local kind cluster, nodes are containers, so `docker exec` is sometimes used for lab inspection; do not assume that applies to managed clusters.
 
-root@cka-cluster3-control-plane:/etc/kubernetes/pki# ls -lrth 
-total 60K
--rw------- 1 root root 1.7K Oct 13 15:45 ca.key
--rw-r--r-- 1 root root 1.1K Oct 13 15:45 ca.crt
--rw------- 1 root root 1.7K Oct 13 15:45 apiserver-kubelet-client.key
--rw-r--r-- 1 root root 1.2K Oct 13 15:45 apiserver-kubelet-client.crt
--rw------- 1 root root 1.7K Oct 13 15:45 front-proxy-ca.key
--rw-r--r-- 1 root root 1.1K Oct 13 15:45 front-proxy-ca.crt
--rw------- 1 root root 1.7K Oct 13 15:45 front-proxy-client.key
--rw-r--r-- 1 root root 1.1K Oct 13 15:45 front-proxy-client.crt
-drwxr-xr-x 2 root root 4.0K Oct 13 15:45 etcd
--rw------- 1 root root 1.7K Oct 13 15:45 apiserver-etcd-client.key
--rw-r--r-- 1 root root 1.1K Oct 13 15:45 apiserver-etcd-client.crt
--rw------- 1 root root  451 Oct 13 15:45 sa.pub
--rw------- 1 root root 1.7K Oct 13 15:45 sa.key
--rw------- 1 root root 1.7K Dec 12 18:20 apiserver.key
--rw-r--r-- 1 root root 1.4K Dec 12 18:20 apiserver.crt
+## Authorization
 
+The API server can use authorization modes such as RBAC and Node authorization. RBAC grants permissions through Roles or ClusterRoles bound to users, groups, or ServiceAccounts. Grant the minimum permissions required.
 
+Check what your current identity can do:
 
+```bash
+kubectl auth can-i get pods
+kubectl auth can-i create deployments -n default
+```
 
+## References
 
-    
+- [Organizing cluster access with kubeconfig](https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/)
+- [Configure access to multiple clusters](https://kubernetes.io/docs/tasks/access-application-cluster/configure-access-multiple-clusters/)
+- `kube-apiserver` component documentation: [Kubernetes components](https://kubernetes.io/docs/concepts/overview/components/)
